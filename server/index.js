@@ -9,7 +9,7 @@ import { COMMERCIAL_CIVIC_QUESTIONS } from './data/questionsCommercialCivic.js';
 import { HUMANITIES_HOME_QUESTIONS } from './data/questionsHumanitiesHome.js';
 import { evaluateSession } from './services/gradingService.js';
 import { fetchAlocQuestions } from './services/alocService.js';
-import { explainQuestionWithTutor, gradeTheoryAnswer } from './services/tutorService.js';
+import { explainQuestionWithTutor, gradeTheoryAnswer, coachStudyAssistant } from './services/tutorService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -126,6 +126,12 @@ app.post('/api/tutor/grade-theory', async (req, res) => {
     return res.status(400).json({ error: 'Missing question payload' });
   }
   const result = await gradeTheoryAnswer({ question, studentAnswer });
+  res.json(result);
+});
+
+app.post('/api/assistant/coach', async (req, res) => {
+  const { progressSummary, userMessage, mode } = req.body || {};
+  const result = await coachStudyAssistant({ progressSummary, userMessage, mode });
   res.json(result);
 });
 

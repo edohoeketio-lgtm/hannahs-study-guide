@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Bot,
   CheckCircle2,
   Clock,
   Flame,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import MathText from './components/MathText.jsx';
 import TutorDrawer from './components/TutorDrawer.jsx';
+import StudyAssistantDrawer from './components/StudyAssistantDrawer.jsx';
 import ParentSnapshotModal from './components/ParentSnapshotModal.jsx';
 import { loadProgress, recordQuestionAttempt, recordSessionResult } from './utils/storage.js';
 
@@ -64,6 +66,7 @@ export default function App() {
   const [secondsLeft, setSecondsLeft] = useState(0);
 
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [parentOpen, setParentOpen] = useState(false);
 
   useEffect(() => {
@@ -280,9 +283,14 @@ export default function App() {
             <ArrowLeft size={15} /> Back
           </button>
         ) : (
-          <button type="button" className="pill-btn" onClick={() => setParentOpen(true)}>
-            <ShieldCheck size={15} color="#244b7a" /> Parent
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <button type="button" className="pill-btn" onClick={() => setAssistantOpen(true)}>
+              <Bot size={15} color="#1b6b4a" /> Assistant
+            </button>
+            <button type="button" className="pill-btn" onClick={() => setParentOpen(true)}>
+              <ShieldCheck size={15} color="#244b7a" /> Parent
+            </button>
+          </div>
         )}
       </header>
 
@@ -744,6 +752,13 @@ export default function App() {
             </div>
 
             <div className="action-row verdict-actions">
+              <button
+                type="button"
+                className="secondary-btn review-missed-btn"
+                onClick={() => setAssistantOpen(true)}
+              >
+                <Bot size={15} color="#1b6b4a" /> AI Study Summary & Tips
+              </button>
               {verdict.sessionMissed?.length > 0 && (
                 <button
                   type="button"
@@ -771,6 +786,12 @@ export default function App() {
         onClose={() => setTutorOpen(false)}
         question={currentQuestion}
         selectedAnswer={answers[currentQuestion?.id]}
+      />
+
+      <StudyAssistantDrawer
+        open={assistantOpen}
+        onClose={() => setAssistantOpen(false)}
+        progress={progress}
       />
 
       <ParentSnapshotModal
