@@ -1,0 +1,95 @@
+/**
+ * Past Questions Service — integrates ALOC Station API (v1 X-API-Key)
+ * when ALOC_API_KEY is configured, and seamlessly combines/falls back to the curated bank.
+ */
+
+const ALOC_SUBJECT_MAP = {
+  english: 'english',
+  mathematics: 'mathematics',
+  economics: 'economics',
+  'financial-accounting': 'accounting',
+  'civic-education': 'civic-education',
+  government: 'government',
+  'home-management': 'home-management',
+  crs: 'crk',
+  'digital-technology': 'data-processing',
+};
+
+function cleanHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/<sup>(.*?)<\/sup>/gi, '^($1)')
+    .replace(/<sub>(.*?)<\/sub>/gi, '_($1)')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeAlocQuestion(item, exam, subject, idx) {
+  const options = item.options || item.option || {};
+  const normalizedOptions = {
+    A: cleanHtml(options.A || options.a || ''),
+    B: cleanHtml(options.B || options.b || ''),
+    C: cleanHtml(options.C || options.c || ''),
+    D: cleanHtml(options.D || options.d || ''),
+  };
+
+  const questionText = cleanHtml(item.text || item.question || '');
+  if (!questionText || !normalizedOptions.A || !normalizedOptions.B) return null;
+
+  const rawTopic = item.metadata?.topic || item.section || 'Past Question';
+  const topic = cleanHtml(rawTopic).startsWith('<') ? 'Past Question' : String(rawTopic).replace(/-/g, ' ');
+
+  return {
+    id: `aloc-${exam}-${subject}-${item.id || idx}`,
+    exam,
+    subject,
+    year: String(item.year || item.examyear || 'Past'),
+    type: 'mcq',
+    topic,
+    difficulty: 'medium',
+    question: questionText,
+    options: normalizedOptions,
+    correctAnswer: String(item.correctAnswer || item.answer || 'A').toUpperCase(),
+    hint: 'Read the question carefully and eliminate the two least likely options first.',
+    explanation: cleanHtml(item.solution || item.explanation) || `The correct option is ${String(item.correctAnswer || item.answer || 'A').toUpperCase()}.`,
+    source: 'aloc',
+  };
+}
+
+export async function fetchAlocQuestions({ exam, subject, limit = 10 }) {
+  const apiKey = process.env.ALOC_API_KEY?.trim();
+  if (!apiKey) return [];
+
+  const alocSubject = ALOC_SUBJECT_MAP[subject];
+  if (!alocSubject) return [];
+
+  const isStationKey = apiKey.startsWith('aloc_');
+  const legacyExam = exam === 'jamb' ? 'utme' : exam === 'waec' ? 'wassce' : 'neco';
+  const url = isStationKey
+    ? `https://dev.aloc.com.ng/api/v1/questions?subject=${encodeURIComponent(alocSubject)}&examType=${encodeURIComponent(exam)}&limit=${limit}`
+    : `https://questions.aloc.com.ng/api/v2/m?subject=${encodeURIComponent(alocSubject)}&type=${encodeURIComponent(legacyExam)}`;
+
+  const headers = isStationKey
+    ? { 'X-API-Key': apiKey, Accept: 'application/json' }
+    : { AccessToken: apiKey, Accept: 'application/json' };
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    const res = await fetch(url, { headers, signal: controller.signal });
+    clearTimeout(timeout);
+
+    if (!res.ok) return [];
+    const payload = await res.json();
+    const rows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.questions) ? payload.questions : [];
+
+    return rows
+      .map((item, idx) => normalizeAlocQuestion(item, exam, subject, idx))
+      .filter(Boolean)
+      .slice(0, limit);
+  } catch {
+    return [];
+  }
+}
