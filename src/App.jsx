@@ -448,7 +448,7 @@ export default function App() {
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <button type="button" className="pill-btn" onClick={() => setAssistantOpen(true)}>
-              <Bot size={15} color="#1b6b4a" /> Assistant
+              <Bot size={15} color="#1b6b4a" /> Ask Isaiah
             </button>
             <button type="button" className="pill-btn" onClick={() => setParentOpen(true)}>
               <ShieldCheck size={15} color="#244b7a" /> Parent
@@ -999,7 +999,7 @@ export default function App() {
                       className="secondary-btn sticky-secondary-btn"
                       onClick={() => setTutorOpen(true)}
                     >
-                      <Sparkles size={16} color="#d97724" /> Ask AI Tutor
+                      <Sparkles size={16} color="#d97724" /> Ask Isaiah
                     </button>
                   )}
 
@@ -1101,7 +1101,7 @@ export default function App() {
                 className="secondary-btn review-missed-btn"
                 onClick={() => setAssistantOpen(true)}
               >
-                <Bot size={15} color="#1b6b4a" /> AI Study Summary & Tips
+                <Bot size={15} color="#1b6b4a" /> Ask Isaiah — Summary & Tips
               </button>
               {verdict.sessionMissed?.length > 0 && (
                 <button

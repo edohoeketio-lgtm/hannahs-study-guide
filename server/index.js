@@ -10,7 +10,7 @@ import { HUMANITIES_HOME_QUESTIONS } from './data/questionsHumanitiesHome.js';
 import { EXPANDED_3_QUESTIONS } from './data/questionsExpanded3.js';
 import { evaluateSession } from './services/gradingService.js';
 import { fetchAlocQuestions } from './services/alocService.js';
-import { explainQuestionWithTutor, gradeTheoryAnswer, coachStudyAssistant } from './services/tutorService.js';
+import { explainQuestionWithTutor, gradeTheoryAnswer, coachStudyAssistant, adviseParentWithAI } from './services/tutorService.js';
 import { loadCloudState, saveCloudState } from './services/cloudSyncService.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -180,6 +180,12 @@ app.post('/api/tutor/grade-theory', async (req, res) => {
 app.post('/api/assistant/coach', async (req, res) => {
   const { progressSummary, userMessage, mode } = req.body || {};
   const result = await coachStudyAssistant({ progressSummary, userMessage, mode });
+  res.json(result);
+});
+
+app.post('/api/parent/advisor', async (req, res) => {
+  const { progressSummary, parentMessage, history } = req.body || {};
+  const result = await adviseParentWithAI({ progressSummary, parentMessage, history });
   res.json(result);
 });
 

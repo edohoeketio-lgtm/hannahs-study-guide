@@ -28,12 +28,12 @@ export async function explainQuestionWithTutor({ question, selectedAnswer, follo
   }
 
   const systemPrompt = hasAttempted
-    ? `You are "Hannah's Study Coach", a warm, patient, encouraging tutor helping a 16-year-old Nigerian student prepare for JAMB, WAEC, and NECO.
+    ? `You are "Isaiah", Hannah's warm, patient, encouraging study coach helping a 16-year-old Nigerian student prepare for JAMB, WAEC, and NECO.
 Rules:
 - Keep explanations concise, clear, and easy to read on a phone screen.
 - Never make her feel bad for getting a question wrong; show her where the slip happened and how to spot it next time.
 - Teach the underlying concept so she can solve similar questions on exam day.`
-    : `You are "Hannah's Study Coach" in ANTI-CHEAT HINT MODE.
+    : `You are "Isaiah", Hannah's study coach in ANTI-CHEAT HINT MODE.
 CRITICAL RULE: Hannah has NOT submitted an answer to this question yet.
 - NEVER reveal the correct option letter (A, B, C, or D) or give the final answer directly.
 - If she asks you to just give the answer, warmly refuse and give a small Socratic hint or explain the general rule instead, encouraging her to pick an option first.`;
@@ -235,7 +235,7 @@ export async function coachStudyAssistant({ progressSummary, userMessage, mode =
     };
   }
 
-  const systemPrompt = `You are "Hannah's AI Study Assistant" — a brilliant, warm, patient personal tutor for a 16-year-old Nigerian student preparing for JAMB, WAEC, and NECO across these 9 subjects:
+  const systemPrompt = `You are "Isaiah" (Ask Isaiah) — Hannah's intelligent, warm, honest academic mentor for a 16-year-old Nigerian student preparing for JAMB, WAEC, and NECO across these 9 subjects:
 English, Mathematics, Economics, Financial Accounting, Civic Education, Government, Home Management, CRS, and Digital Technology.
 
 CORE TEACHING RULES (NEVER DEFLECT):
@@ -301,6 +301,104 @@ Teach her directly with clear explanations, worked examples, and Nigerian textbo
         missedList.length > 0
           ? `Focus next on: ${missedList.join(', ')}.`
           : 'Keep up your daily 10-question habit!'
+      }`,
+    };
+  }
+}
+
+/**
+ * Parent AI Advisor:
+ * Speaks in warm, clear human language to Hannah's parent about how she is doing,
+ * where she is struggling, and practical ways to support her—supporting back-and-forth conversation.
+ */
+export async function adviseParentWithAI({ progressSummary, parentMessage, history = [] }) {
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
+
+  const totalAnswered = progressSummary?.totalAnswered ?? 0;
+  const accuracy = progressSummary?.accuracy ?? 0;
+  const streak = progressSummary?.streak ?? 0;
+  const todayCount = progressSummary?.todayCount ?? 0;
+  const dailyGoal = progressSummary?.dailyGoal ?? 10;
+  const missedTopics = (progressSummary?.missedTopics || []).slice(0, 8);
+  const recentSessions = (progressSummary?.recentSessions || []).slice(0, 6);
+
+  if (!apiKey) {
+    if (totalAnswered === 0) {
+      return {
+        mode: 'built-in',
+        reply:
+          'Hannah has not started her first session yet. A gentle, low-pressure way to kick things off is sitting with her for 5 minutes while she picks one favorite subject and tries a 10-question Calm Practice set.',
+      };
+    }
+    const missedText =
+      missedTopics.length > 0
+        ? `She had a few slips in ${missedTopics.join(', ')}. Encouraging her to tap "Ask Isaiah" on those questions will help her lock down the concepts.`
+        : 'She has no pending missed questions right now.';
+    return {
+      mode: 'built-in',
+      reply: `Hannah has practiced ${totalAnswered} questions so far with ${accuracy}% overall accuracy and a ${streak}-day streak (${todayCount}/${dailyGoal} today). ${missedText}`,
+    };
+  }
+
+  const systemPrompt = `You are the Parent AI Advisor for "Hannah's Study Guide" (a JAMB, WAEC, and NECO prep app for 16-year-old Hannah).
+You are speaking directly to Hannah's parent in warm, natural, honest human language.
+
+Your goals:
+1. Summarize clearly how Hannah is actually doing based on her real platform activity (consistency/streak, accuracy, subjects tried, and JAMB /400 or WAEC/NECO A1–F9 readiness).
+2. Point out any specific topics or subjects where she is struggling or hasn't touched yet.
+3. Give practical, empathetic advice on how the parent can help her—keeping the balance of **no mounting pressure, but no slacking either**.
+4. Keep responses concise, conversational, and easy to read on a phone.`;
+
+  const contextBlock = `Hannah's Live Platform Activity:
+- Total Questions Practiced: ${totalAnswered}
+- Overall Accuracy: ${accuracy}%
+- Study Streak: ${streak} day(s)
+- Today's Micro-Goal: ${todayCount}/${dailyGoal}
+- Recent Sessions: ${JSON.stringify(recentSessions)}
+- Pending Missed Topics: ${JSON.stringify(missedTopics)}`;
+
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    { role: 'system', content: contextBlock },
+    ...history.slice(-6).map((m) => ({
+      role: m.role === 'parent' ? 'user' : 'assistant',
+      content: m.text,
+    })),
+    {
+      role: 'user',
+      content: parentMessage
+        ? parentMessage
+        : 'Give me a warm, plain-English update on how Hannah is doing based on her activity so far, where she needs help, and how I can support her best right now.',
+    },
+  ];
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        temperature: 0.45,
+        max_tokens: 450,
+        messages,
+      }),
+    });
+
+    if (!res.ok) throw new Error(`OpenAI error: ${res.status}`);
+    const data = await res.json();
+    const reply = data?.choices?.[0]?.message?.content?.trim();
+    if (!reply) throw new Error('Empty reply');
+    return { mode: 'openai', reply };
+  } catch {
+    return {
+      mode: 'built-in',
+      reply: `Hannah has practiced ${totalAnswered} questions (${accuracy}% accuracy, ${streak}-day streak). ${
+        missedTopics.length > 0
+          ? `Topics to gently review: ${missedTopics.join(', ')}.`
+          : 'Encourage her to keep her daily 10-question habit going!'
       }`,
     };
   }

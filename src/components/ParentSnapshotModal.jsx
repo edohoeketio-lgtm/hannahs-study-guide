@@ -1,11 +1,75 @@
-import React, { useState } from 'react';
-import { Lock, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Lock, RotateCcw, Send, ShieldCheck, Sparkles, X } from 'lucide-react';
+import MathText from './MathText.jsx';
 
 export default function ParentSnapshotModal({ open, onClose, progress, health, onResetProgress }) {
   const [pin, setPin] = useState('');
   const [unlocked, setUnlocked] = useState(false);
   const [error, setError] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
+
+  const [advisorMessages, setAdvisorMessages] = useState([]);
+  const [advisorInput, setAdvisorInput] = useState('');
+  const [advisorLoading, setAdvisorLoading] = useState(false);
+  const advisorEndRef = useRef(null);
+
+  const accuracy =
+    progress.totalAnswered > 0 ? Math.round((progress.totalCorrect / progress.totalAnswered) * 100) : 0;
+
+  const buildSummary = () => ({
+    totalAnswered: progress.totalAnswered || 0,
+    accuracy,
+    streak: progress.streak || 0,
+    todayCount: progress.todayCount || 0,
+    dailyGoal: progress.dailyGoal || 10,
+    missedTopics: Array.from(
+      new Set((progress.missedQuestions || []).map((q) => `${q.subject}: ${q.topic}`))
+    ),
+    recentSessions: (progress.sessions || []).slice(0, 6).map((s) => ({
+      exam: s.exam,
+      subject: s.subjectLabel || s.subject,
+      percentage: s.percentage,
+      gradeOrPace: s.grade || `${s.projectedScore}/400`,
+    })),
+  });
+
+  useEffect(() => {
+    if (!open || !unlocked) return;
+    let cancelled = false;
+    setAdvisorLoading(true);
+
+    fetch('/api/parent/advisor', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ progressSummary: buildSummary() }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled && data?.reply) {
+          setAdvisorMessages([{ role: 'advisor', text: data.reply }]);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAdvisorMessages([
+            { role: 'advisor', text: 'Ask me anything about how Hannah is doing or how to support her!' },
+          ]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAdvisorLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, unlocked, progress.totalAnswered]);
+
+  useEffect(() => {
+    if (unlocked) {
+      advisorEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [advisorMessages, advisorLoading, unlocked]);
 
   if (!open) return null;
 
@@ -30,8 +94,37 @@ export default function ParentSnapshotModal({ open, onClose, progress, health, o
     }
   };
 
-  const accuracy =
-    progress.totalAnswered > 0 ? Math.round((progress.totalCorrect / progress.totalAnswered) * 100) : 0;
+  const handleAskAdvisor = async (e) => {
+    e.preventDefault();
+    const trimmed = advisorInput.trim();
+    if (!trimmed || advisorLoading) return;
+
+    const nextHistory = [...advisorMessages, { role: 'parent', text: trimmed }];
+    setAdvisorMessages(nextHistory);
+    setAdvisorInput('');
+    setAdvisorLoading(true);
+
+    try {
+      const res = await fetch('/api/parent/advisor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          progressSummary: buildSummary(),
+          parentMessage: trimmed,
+          history: nextHistory,
+        }),
+      });
+      const data = await res.json();
+      setAdvisorMessages((prev) => [...prev, { role: 'advisor', text: data.reply }]);
+    } catch {
+      setAdvisorMessages((prev) => [
+        ...prev,
+        { role: 'advisor', text: 'Could not reach the Parent Advisor right now—try again in a moment.' },
+      ]);
+    } finally {
+      setAdvisorLoading(false);
+    }
+  };
 
   // Group recent sessions by exam + subject
   const subjectMap = {};
@@ -68,7 +161,7 @@ export default function ParentSnapshotModal({ open, onClose, progress, health, o
           {!unlocked ? (
             <form className="parent-pin-form" onSubmit={handleUnlock}>
               <p className="parent-pin-hint">
-                Enter your 4-digit Parent PIN to view Hannah's consistency, pass readiness, and weak spots.
+                Enter your 4-digit Parent PIN to view Hannah's consistency, pass readiness, and chat with your Parent AI Advisor.
               </p>
               <div className="parent-pin-row">
                 <input
@@ -107,6 +200,44 @@ export default function ParentSnapshotModal({ open, onClose, progress, health, o
                   <div className="stat-val">{accuracy}%</div>
                   <div className="stat-lbl">Overall Accuracy</div>
                 </div>
+              </div>
+
+              <div className="parent-section">
+                <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Sparkles size={13} color="#d97724" /> Parent AI Advisor
+                </div>
+                <div className="chat-thread" style={{ marginBottom: 10 }}>
+                  {advisorMessages.map((m, idx) => (
+                    <div
+                      key={idx}
+                      className={`chat-bubble ${m.role === 'parent' ? 'student' : 'tutor'}`}
+                    >
+                      <div className="chat-bubble-body math-content">
+                        <MathText text={m.text} />
+                      </div>
+                    </div>
+                  ))}
+                  {advisorLoading && (
+                    <div className="chat-bubble tutor">Reviewing Hannah's progress...</div>
+                  )}
+                  <div ref={advisorEndRef} />
+                </div>
+                <form className="chat-form" onSubmit={handleAskAdvisor}>
+                  <input
+                    className="chat-input"
+                    placeholder="Ask how she's doing or how to help her..."
+                    value={advisorInput}
+                    onChange={(e) => setAdvisorInput(e.target.value)}
+                  />
+                  <button
+                    className="primary-btn chat-send-btn"
+                    type="submit"
+                    disabled={!advisorInput.trim() || advisorLoading}
+                    aria-label="Send to Parent Advisor"
+                  >
+                    <Send size={16} />
+                  </button>
+                </form>
               </div>
 
               <div className="parent-section">

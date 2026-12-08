@@ -123,7 +123,7 @@ export default function StudyAssistantDrawer({ open, onClose, progress }) {
         className="drawer-sheet drawer-sheet--tutor"
         role="dialog"
         aria-modal="true"
-        aria-label="Hannah's AI Study Assistant"
+        aria-label="Ask Isaiah"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sheet-header">
@@ -133,7 +133,7 @@ export default function StudyAssistantDrawer({ open, onClose, progress }) {
           <div className="sheet-title-row">
             <div className="sheet-title-group">
               <Bot size={18} color="#1b6b4a" />
-              <strong className="sheet-title">AI Study Assistant</strong>
+              <strong className="sheet-title">Ask Isaiah</strong>
             </div>
             <button type="button" className="pill-btn" onClick={onClose} aria-label="Close assistant">
               <X size={16} /> Close
