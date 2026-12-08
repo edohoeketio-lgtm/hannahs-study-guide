@@ -1771,3 +1771,18 @@ textarea:focus-visible {
   top: 4px;
   right: 4px;
 }
+
+/* =========================================
+   QUESTION INSTRUCTION BANNER
+   ========================================= */
+.question-instruction {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--waec);
+  background: var(--waec-soft);
+  border-left: 3px solid var(--waec);
+  border-radius: 8px;
+  padding: 8px 11px;
+  margin-bottom: 12px;
+  line-height: 1.4;
+}

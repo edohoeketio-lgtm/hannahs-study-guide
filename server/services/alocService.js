@@ -37,8 +37,9 @@ function normalizeAlocQuestion(item, exam, subject, idx) {
   const questionText = cleanHtml(item.text || item.question || '');
   if (!questionText || !normalizedOptions.A || !normalizedOptions.B) return null;
 
-  const rawTopic = item.metadata?.topic || item.section || 'Past Question';
-  const topic = cleanHtml(rawTopic).startsWith('<') ? 'Past Question' : String(rawTopic).replace(/-/g, ' ');
+  const rawTopic = item.metadata?.topic || 'Past Question';
+  const topic = String(rawTopic).replace(/-/g, ' ');
+  const rawSection = item.section && !String(item.section).trim().startsWith('<math') ? cleanHtml(item.section) : '';
 
   return {
     id: `aloc-${exam}-${subject}-${item.id || idx}`,
@@ -47,6 +48,7 @@ function normalizeAlocQuestion(item, exam, subject, idx) {
     year: String(item.year || item.examyear || 'Past'),
     type: 'mcq',
     topic,
+    instruction: rawSection || '',
     difficulty: 'medium',
     question: questionText,
     options: normalizedOptions,

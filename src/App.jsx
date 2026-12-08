@@ -368,6 +368,40 @@ export default function App() {
     return `${m}:${String(s).padStart(2, '0')}`;
   };
 
+  const getQuestionInstruction = (q) => {
+    if (!q) return '';
+    if (q.instruction) return q.instruction;
+    if (q.type === 'theory') {
+      return 'Write a clear, well-structured answer covering all key points.';
+    }
+    const topic = String(q.topic || '').toLowerCase();
+    const text = String(q.question || '').trim();
+
+    if (topic.includes('opposite') || topic.includes('antonym')) {
+      return 'Choose the option opposite in meaning to the highlighted word or phrase.';
+    }
+    if (topic.includes('nearest') || topic.includes('synonym')) {
+      return 'Choose the option nearest in meaning to the highlighted word or phrase.';
+    }
+    if (topic.includes('oral') || topic.includes('stress') || topic.includes('vowel') || topic.includes('consonant')) {
+      return 'Choose the option that has the same sound or stress pattern as required.';
+    }
+    if (text.includes('____') || text.includes('...')) {
+      return 'Choose the option that best completes the gap(s) in the sentence.';
+    }
+    if (
+      q.subject === 'english' &&
+      !text.endsWith('?') &&
+      !text.toLowerCase().startsWith('choose') &&
+      !text.toLowerCase().startsWith('which') &&
+      !text.toLowerCase().startsWith('what') &&
+      !text.toLowerCase().startsWith('identify')
+    ) {
+      return 'Choose the interpretation that best explains the sentence below.';
+    }
+    return 'Select the correct option (A–D).';
+  };
+
   const goalPct = Math.min(100, Math.round((progress.todayCount / progress.dailyGoal) * 100));
   const goalReached = goalPct >= 100;
   const remainingGoal = Math.max(0, progress.dailyGoal - progress.todayCount);
@@ -823,6 +857,10 @@ export default function App() {
                   {currentQuestion.year} · {currentQuestion.topic}
                 </span>
               )}
+            </div>
+
+            <div className="question-instruction">
+              {getQuestionInstruction(currentQuestion)}
             </div>
 
             <div className="question-text math-content">
