@@ -1675,3 +1675,99 @@ textarea:focus-visible {
   background: var(--bg);
   border: 1px solid var(--border);
 }
+
+/* =========================================
+   CBT CALCULATOR & QUESTION NAVIGATOR GRID
+   ========================================= */
+.calc-display {
+  background: var(--surface-soft);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.calc-key {
+  min-height: 50px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.calc-key:active {
+  transform: scale(0.96);
+}
+
+.calc-key.is-op {
+  background: var(--waec-soft);
+  color: var(--waec);
+}
+
+.calc-key.is-eq {
+  background: var(--jamb);
+  color: #fff;
+  border-color: var(--jamb);
+}
+
+.calc-key.is-wide {
+  grid-column: span 2;
+}
+
+.q-nav-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.q-nav-cell {
+  position: relative;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.q-nav-cell.is-answered {
+  background: var(--pass-soft);
+  border-color: var(--pass);
+  color: var(--pass);
+}
+
+.q-nav-cell.is-flagged {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.q-nav-cell.is-current {
+  box-shadow: 0 0 0 2px var(--text);
+}
+
+.q-nav-flag {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}

@@ -4,10 +4,13 @@ import {
   ArrowRight,
   BookOpen,
   Bot,
+  Calculator,
   CalendarDays,
   CheckCircle2,
   Clock,
+  Flag,
   Flame,
+  Grid3X3,
   Lightbulb,
   RotateCcw,
   ShieldCheck,
@@ -19,6 +22,8 @@ import TutorDrawer from './components/TutorDrawer.jsx';
 import StudyAssistantDrawer from './components/StudyAssistantDrawer.jsx';
 import StudyCalendarView from './components/StudyCalendarView.jsx';
 import ParentSnapshotModal from './components/ParentSnapshotModal.jsx';
+import CalculatorModal from './components/CalculatorModal.jsx';
+import QuestionGridDrawer from './components/QuestionGridDrawer.jsx';
 import { loadProgress, recordQuestionAttempt, recordSessionResult, resetProgress } from './utils/storage.js';
 
 const EXAMS = [
@@ -71,6 +76,12 @@ export default function App() {
   const [tutorOpen, setTutorOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [parentOpen, setParentOpen] = useState(false);
+  const [flagged, setFlagged] = useState({});
+  const [gridOpen, setGridOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [mockSetupOpen, setMockSetupOpen] = useState(false);
+  const [mockElectives, setMockElectives] = useState(['mathematics', 'economics', 'government']);
+  const [mockSections, setMockSections] = useState([]);
 
   useEffect(() => {
     fetch('/api/subjects')
@@ -99,6 +110,8 @@ export default function App() {
     setSelectedExam(examToUse);
     setPaperType(qType);
     setSelectedSubject(subjectObj);
+    setMockSections([]);
+    setFlagged({});
     setLoadingQuestions(true);
     setAnswers({});
     setRevealed({});
@@ -129,6 +142,68 @@ export default function App() {
     } finally {
       setLoadingQuestions(false);
     }
+  };
+
+  const startJambFullMock = async () => {
+    const chosenSlugs = ['english', ...mockElectives.slice(0, 3)];
+    setSelectedExam('jamb');
+    setPaperType('mcq');
+    setStudyMode('exam');
+    setSelectedSubject({ slug: 'jamb-mock', name: 'Full 4-Subject JAMB Mock' });
+    setLoadingQuestions(true);
+    setAnswers({});
+    setRevealed({});
+    setFlagged({});
+    setShowHint(false);
+    setTheoryText('');
+    setTheoryGrade(null);
+    setCurrentIndex(0);
+    setVerdict(null);
+
+    try {
+      const results = await Promise.all(
+        chosenSlugs.map((slug, idx) =>
+          fetch(`/api/questions?exam=jamb&subject=${encodeURIComponent(slug)}&type=mcq&limit=${idx === 0 ? 60 : 40}`)
+            .then((r) => r.json())
+            .then((d) => ({ slug, questions: d.questions || [] }))
+        )
+      );
+
+      const combined = [];
+      const sections = [];
+      for (const part of results) {
+        const subjMeta = subjectsCatalog.find((s) => s.slug === part.slug);
+        const startIndex = combined.length;
+        combined.push(...part.questions);
+        sections.push({
+          slug: part.slug,
+          name: subjMeta?.name || part.slug,
+          startIndex,
+          count: part.questions.length,
+        });
+      }
+
+      setQuestions(combined);
+      setMockSections(sections);
+      setMockSetupOpen(false);
+      setSecondsLeft(7200); // Real JAMB UTME 2 hours (120 minutes)
+      setScreen('study');
+    } finally {
+      setLoadingQuestions(false);
+    }
+  };
+
+  const toggleMockElective = (slug) => {
+    setMockElectives((prev) => {
+      if (prev.includes(slug)) return prev.filter((s) => s !== slug);
+      if (prev.length >= 3) return [...prev.slice(1), slug];
+      return [...prev, slug];
+    });
+  };
+
+  const toggleFlagCurrent = () => {
+    if (!currentQuestion) return;
+    setFlagged((prev) => ({ ...prev, [currentQuestion.id]: !prev[currentQuestion.id] }));
   };
 
   const startQuickFix = () => {
@@ -218,16 +293,46 @@ export default function App() {
     }
 
     const totalCount = Math.max(1, mcqQuestions.length);
-    const res = await fetch('/api/grade-session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        exam: selectedExam,
-        correctCount,
-        totalCount,
-      }),
-    });
-    const graded = await res.json();
+    let graded;
+
+    if (mockSections.length > 0) {
+      const subjectScores = mockSections.map((sec) => {
+        const slice = questions.slice(sec.startIndex, sec.startIndex + sec.count);
+        const secCorrect = slice.filter((q) => answers[q.id] === q.correctAnswer).length;
+        const secScore = Math.round((secCorrect / Math.max(1, slice.length)) * 100);
+        return { name: sec.name, correct: secCorrect, total: slice.length, score: secScore };
+      });
+      const totalJambScore = subjectScores.reduce((acc, s) => acc + s.score, 0);
+      const passedForUni = totalJambScore >= 150;
+      const label =
+        totalJambScore >= 250
+          ? 'Competitive University Pace'
+          : totalJambScore >= 200
+            ? 'Solid University Pace'
+            : totalJambScore >= 150
+              ? 'National Minimum Floor'
+              : 'Below University Cut-Off';
+      graded = {
+        exam: 'jamb',
+        projectedScore: totalJambScore,
+        percentage: Math.round((totalJambScore / 400) * 100),
+        passedForUni,
+        label,
+        verdict: `${totalJambScore}/400 total across 4 subjects (${correctCount}/${totalCount} questions right).`,
+        subjectScores,
+      };
+    } else {
+      const res = await fetch('/api/grade-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          exam: selectedExam,
+          correctCount,
+          totalCount,
+        }),
+      });
+      graded = await res.json();
+    }
     setVerdict({
       ...graded,
       correctCount,
@@ -503,6 +608,68 @@ export default function App() {
             </div>
           )}
 
+          {selectedExam === 'jamb' && (
+            <div className="hero-card" style={{ marginBottom: 16, borderLeft: '5px solid var(--jamb)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                <div>
+                  <span className="exam-badge jamb" style={{ marginBottom: 4 }}>Real CBT Simulation</span>
+                  <h2 style={{ fontSize: '1.1rem', marginBottom: 2 }}>Full 4-Subject JAMB Mock (180 Qs)</h2>
+                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                    Use of English (60) + 3 subjects (40 each) · 2-hour shared timer · Scored /400
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="pill-btn"
+                  style={{ background: 'var(--jamb)', color: '#fff', borderColor: 'transparent', flexShrink: 0 }}
+                  onClick={() => setMockSetupOpen((o) => !o)}
+                >
+                  {mockSetupOpen ? 'Hide' : 'Set Up'}
+                </button>
+              </div>
+
+              {mockSetupOpen && (
+                <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border)' }}>
+                  <div className="section-label" style={{ marginTop: 0 }}>
+                    Compulsory: Use of English (60 Qs) · Pick 3 more ({mockElectives.length}/3):
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                    {subjectsCatalog
+                      .filter((s) => s.slug !== 'english' && s.exams?.includes('jamb'))
+                      .map((s) => {
+                        const active = mockElectives.includes(s.slug);
+                        return (
+                          <button
+                            key={s.slug}
+                            type="button"
+                            className="pill-btn"
+                            style={{
+                              fontSize: '0.78rem',
+                              background: active ? 'var(--jamb-soft)' : 'var(--bg)',
+                              borderColor: active ? 'var(--jamb)' : 'var(--border)',
+                              color: active ? 'var(--jamb)' : 'var(--text)',
+                            }}
+                            onClick={() => toggleMockElective(s.slug)}
+                          >
+                            {s.icon} {s.name}
+                          </button>
+                        );
+                      })}
+                  </div>
+                  <button
+                    type="button"
+                    className="primary-btn"
+                    style={{ width: '100%' }}
+                    disabled={mockElectives.length !== 3 || loadingQuestions}
+                    onClick={startJambFullMock}
+                  >
+                    {loadingQuestions ? 'Loading 180 Questions...' : 'Start 180-Question JAMB CBT Mock'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {loadingQuestions ? (
             <div className="hero-card">Loading past questions...</div>
           ) : (
@@ -571,6 +738,53 @@ export default function App() {
 
       {screen === 'study' && currentQuestion && (
         <main className="study-main">
+          {mockSections.length > 0 && (
+            <div className="quick-subjects-strip" style={{ marginBottom: 10 }}>
+              {mockSections.map((sec) => {
+                const isActive =
+                  currentIndex >= sec.startIndex && currentIndex < sec.startIndex + sec.count;
+                return (
+                  <button
+                    key={sec.slug}
+                    type="button"
+                    className="quick-subject-chip"
+                    style={{
+                      background: isActive ? 'var(--jamb)' : 'var(--surface)',
+                      color: isActive ? '#fff' : 'var(--text)',
+                      borderColor: isActive ? 'var(--jamb)' : 'var(--border)',
+                    }}
+                    onClick={() => setCurrentIndex(sec.startIndex)}
+                  >
+                    <span>{sec.name} ({sec.count})</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {studyMode === 'exam' && (
+            <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="pill-btn" onClick={() => setGridOpen(true)}>
+                <Grid3X3 size={14} color="#244b7a" /> Grid ({currentIndex + 1}/{questions.length})
+              </button>
+              <button type="button" className="pill-btn" onClick={() => setCalcOpen(true)}>
+                <Calculator size={14} color="#1b6b4a" /> Calculator
+              </button>
+              <button
+                type="button"
+                className="pill-btn"
+                style={{
+                  background: flagged[currentQuestion.id] ? 'var(--warn-soft)' : 'var(--surface)',
+                  borderColor: flagged[currentQuestion.id] ? 'var(--warn)' : 'var(--border)',
+                  color: flagged[currentQuestion.id] ? 'var(--warn)' : 'var(--text)',
+                }}
+                onClick={toggleFlagCurrent}
+              >
+                <Flag size={14} /> {flagged[currentQuestion.id] ? 'Flagged' : 'Flag'}
+              </button>
+            </div>
+          )}
+
           <div className="study-progress-wrap" aria-label={`Question ${currentIndex + 1} of ${questions.length}`}>
             <div className="study-progress-bar">
               {questions.map((q, idx) => {
@@ -740,9 +954,13 @@ export default function App() {
                   )}
 
                   {studyMode === 'exam' && (
-                    <span className="sticky-exam-status">
-                      {Object.keys(answers).length}/{questions.length} answered
-                    </span>
+                    <button
+                      type="button"
+                      className="secondary-btn sticky-secondary-btn"
+                      onClick={finishSession}
+                    >
+                      Submit ({Object.keys(answers).length}/{questions.length})
+                    </button>
                   )}
 
                   <button
@@ -814,6 +1032,19 @@ export default function App() {
               </div>
             </div>
 
+            {verdict.subjectScores?.length > 0 && (
+              <div className="readiness-list" style={{ marginBottom: 16, textAlign: 'left' }}>
+                {verdict.subjectScores.map((s) => (
+                  <div key={s.name} className="readiness-row">
+                    <span className="readiness-label">
+                      <strong>{s.name}</strong> ({s.correct}/{s.total})
+                    </span>
+                    <span className="readiness-score is-pass">{s.score}/100</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="action-row verdict-actions">
               <button
                 type="button"
@@ -863,6 +1094,18 @@ export default function App() {
         progress={progress}
         health={health}
         onResetProgress={() => setProgress(resetProgress())}
+      />
+
+      <CalculatorModal open={calcOpen} onClose={() => setCalcOpen(false)} />
+
+      <QuestionGridDrawer
+        open={gridOpen}
+        onClose={() => setGridOpen(false)}
+        questions={questions}
+        currentIndex={currentIndex}
+        answers={answers}
+        flagged={flagged}
+        onSelectIndex={(idx) => setCurrentIndex(idx)}
       />
     </div>
   );

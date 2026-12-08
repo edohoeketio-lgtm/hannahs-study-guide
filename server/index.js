@@ -7,6 +7,7 @@ import { CURATED_QUESTIONS } from './data/curatedQuestions.js';
 import { CORE_TECH_QUESTIONS } from './data/questionsCoreTech.js';
 import { COMMERCIAL_CIVIC_QUESTIONS } from './data/questionsCommercialCivic.js';
 import { HUMANITIES_HOME_QUESTIONS } from './data/questionsHumanitiesHome.js';
+import { EXPANDED_3_QUESTIONS } from './data/questionsExpanded3.js';
 import { evaluateSession } from './services/gradingService.js';
 import { fetchAlocQuestions } from './services/alocService.js';
 import { explainQuestionWithTutor, gradeTheoryAnswer, coachStudyAssistant } from './services/tutorService.js';
@@ -37,6 +38,7 @@ const ALL_QUESTIONS = Array.from(
       ...CORE_TECH_QUESTIONS,
       ...COMMERCIAL_CIVIC_QUESTIONS,
       ...HUMANITIES_HOME_QUESTIONS,
+      ...EXPANDED_3_QUESTIONS,
       ...CURATED_QUESTIONS,
     ].map((q) => [q.id, q])
   ).values()
