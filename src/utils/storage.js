@@ -90,3 +90,64 @@ export function resetProgress() {
   saveProgress(fresh);
   return fresh;
 }
+
+const CALENDAR_KEY = 'hannahs_study_calendar_v1';
+
+const EMPTY_WEEK = {
+  Mon: [],
+  Tue: [],
+  Wed: [],
+  Thu: [],
+  Fri: [],
+  Sat: [],
+  Sun: [],
+};
+
+export function loadCalendar() {
+  try {
+    const raw = localStorage.getItem(CALENDAR_KEY);
+    if (!raw) return { ...EMPTY_WEEK };
+    return { ...EMPTY_WEEK, ...JSON.parse(raw) };
+  } catch {
+    return { ...EMPTY_WEEK };
+  }
+}
+
+export function saveCalendar(week) {
+  try {
+    localStorage.setItem(CALENDAR_KEY, JSON.stringify(week));
+  } catch {
+    // ignore
+  }
+}
+
+export function createStarterCalendar() {
+  const starter = {
+    Mon: [
+      { id: 'cal-1', exam: 'jamb', subject: 'english', subjectLabel: 'English Language', timeSlot: '4:30 PM', note: 'Lexis & Structure' },
+      { id: 'cal-2', exam: 'waec', subject: 'mathematics', subjectLabel: 'Mathematics', timeSlot: '7:00 PM', note: 'Indices & Algebra' },
+    ],
+    Tue: [
+      { id: 'cal-3', exam: 'jamb', subject: 'economics', subjectLabel: 'Economics', timeSlot: '4:30 PM', note: 'Demand & Elasticity' },
+      { id: 'cal-4', exam: 'waec', subject: 'civic-education', subjectLabel: 'Civic Education', timeSlot: '7:00 PM', note: 'Human Rights & Rule of Law' },
+    ],
+    Wed: [
+      { id: 'cal-5', exam: 'waec', subject: 'financial-accounting', subjectLabel: 'Financial Accounting', timeSlot: '4:30 PM', note: 'Control Accounts' },
+      { id: 'cal-6', exam: 'neco', subject: 'digital-technology', subjectLabel: 'Digital Technology', timeSlot: '7:00 PM', note: 'DBMS & Logic Gates' },
+    ],
+    Thu: [
+      { id: 'cal-7', exam: 'jamb', subject: 'government', subjectLabel: 'Government', timeSlot: '4:30 PM', note: 'Federalism & Constitutions' },
+      { id: 'cal-8', exam: 'jamb', subject: 'crs', subjectLabel: 'CRS', timeSlot: '7:00 PM', note: 'Leadership & Prophets' },
+    ],
+    Fri: [
+      { id: 'cal-9', exam: 'waec', subject: 'home-management', subjectLabel: 'Home Management', timeSlot: '4:30 PM', note: 'Nutrition & Family Living' },
+      { id: 'cal-10', exam: 'jamb', subject: 'mathematics', subjectLabel: 'Mathematics', timeSlot: '7:00 PM', note: 'Timed Practice' },
+    ],
+    Sat: [
+      { id: 'cal-11', exam: 'jamb', subject: 'english', subjectLabel: 'English Language', timeSlot: '10:00 AM', note: 'Full 60-Q JAMB Mock' },
+    ],
+    Sun: [],
+  };
+  saveCalendar(starter);
+  return starter;
+}

@@ -57,7 +57,7 @@ function normalizeAlocQuestion(item, exam, subject, idx) {
   };
 }
 
-export async function fetchAlocQuestions({ exam, subject, limit = 10 }) {
+export async function fetchAlocQuestions({ exam, subject, limit = 20 }) {
   const apiKey = process.env.ALOC_API_KEY?.trim();
   if (!apiKey) return [];
 
@@ -66,30 +66,45 @@ export async function fetchAlocQuestions({ exam, subject, limit = 10 }) {
 
   const isStationKey = apiKey.startsWith('aloc_');
   const legacyExam = exam === 'jamb' ? 'utme' : exam === 'waec' ? 'wassce' : 'neco';
-  const url = isStationKey
-    ? `https://dev.aloc.com.ng/api/v1/questions?subject=${encodeURIComponent(alocSubject)}&examType=${encodeURIComponent(exam)}&limit=${limit}`
-    : `https://questions.aloc.com.ng/api/v2/m?subject=${encodeURIComponent(alocSubject)}&type=${encodeURIComponent(legacyExam)}`;
-
   const headers = isStationKey
     ? { 'X-API-Key': apiKey, Accept: 'application/json' }
     : { AccessToken: apiKey, Accept: 'application/json' };
 
+  const collected = [];
+  let cursor = null;
+  const maxPages = limit > 20 ? 3 : 1;
+
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    for (let page = 0; page < maxPages && collected.length < limit; page++) {
+      const pageLimit = Math.min(20, limit - collected.length);
+      const url = isStationKey
+        ? `https://dev.aloc.com.ng/api/v1/questions?subject=${encodeURIComponent(alocSubject)}&examType=${encodeURIComponent(exam)}&limit=${pageLimit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
+        : `https://questions.aloc.com.ng/api/v2/m?subject=${encodeURIComponent(alocSubject)}&type=${encodeURIComponent(legacyExam)}`;
 
-    const res = await fetch(url, { headers, signal: controller.signal });
-    clearTimeout(timeout);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(url, { headers, signal: controller.signal });
+      clearTimeout(timeout);
 
-    if (!res.ok) return [];
-    const payload = await res.json();
-    const rows = Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.questions) ? payload.questions : [];
+      if (!res.ok) break;
+      const payload = await res.json();
+      const rows = Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload?.questions)
+          ? payload.questions
+          : [];
 
-    return rows
-      .map((item, idx) => normalizeAlocQuestion(item, exam, subject, idx))
-      .filter(Boolean)
-      .slice(0, limit);
+      const normalized = rows
+        .map((item, idx) => normalizeAlocQuestion(item, exam, subject, collected.length + idx))
+        .filter(Boolean);
+      collected.push(...normalized);
+
+      cursor = payload?.pagination?.nextCursor || null;
+      if (!isStationKey || !cursor || !payload?.pagination?.hasMore) break;
+    }
+
+    return collected.slice(0, limit);
   } catch {
-    return [];
+    return collected.slice(0, limit);
   }
 }

@@ -70,28 +70,38 @@ app.get('/api/questions', async (req, res) => {
   const exam = String(req.query.exam || 'jamb').toLowerCase();
   const subject = String(req.query.subject || 'english').toLowerCase();
   const type = String(req.query.type || 'all').toLowerCase(); // 'all' | 'mcq' | 'theory'
-  const limit = Math.min(40, Math.max(1, Number(req.query.limit) || 10));
+  const limit = Math.min(60, Math.max(1, Number(req.query.limit) || 20));
 
   // 1. Pull matching curated questions
   let curated = ALL_QUESTIONS.filter(
     (q) => q.exam === exam && q.subject === subject && (type === 'all' || q.type === type)
   );
 
-  // Supplement with same-subject questions from other exams if fewer than 6
-  if (curated.length < 6 && type !== 'theory') {
+  // Supplement with same-subject questions from other exams if needed to reach requested set size
+  if (curated.length < limit && type !== 'theory') {
     const extraSameSubject = ALL_QUESTIONS.filter(
       (q) => q.subject === subject && q.exam !== exam && q.type === 'mcq'
     );
     curated = [...curated, ...extraSameSubject];
   }
 
-  // 2. Optionally pull live questions from ALOC if ALOC_API_KEY is set and type allows mcq
+  // 2. Pull live questions from ALOC if ALOC_API_KEY is set and type allows mcq
   let liveAloc = [];
   if (type !== 'theory') {
     liveAloc = await fetchAlocQuestions({ exam, subject, limit });
   }
 
-  const combined = [...liveAloc, ...curated].slice(0, limit);
+  // Deduplicate by question text so she never sees duplicates
+  const seenText = new Set();
+  const combined = [];
+  for (const q of [...liveAloc, ...curated]) {
+    const key = String(q.question || '').trim().toLowerCase().slice(0, 80);
+    if (!key || seenText.has(key)) continue;
+    seenText.add(key);
+    combined.push(q);
+    if (combined.length >= limit) break;
+  }
+
   res.json({
     exam,
     subject,

@@ -3,9 +3,9 @@ import { Bot, Send, Shield, X } from 'lucide-react';
 import MathText from './MathText.jsx';
 
 const QUICK_PROMPTS = [
-  'Summarize my weak topics',
-  'Where am I going wrong?',
-  'What should I study next?',
+  'Teach me what I missed',
+  'Give me a textbook summary',
+  'What should I do better?',
 ];
 
 export default function StudyAssistantDrawer({ open, onClose, progress }) {
@@ -20,6 +20,13 @@ export default function StudyAssistantDrawer({ open, onClose, progress }) {
     const missedTopics = Array.from(
       new Set((progress.missedQuestions || []).map((q) => `${q.subject}: ${q.topic}`))
     );
+    const missedDetails = (progress.missedQuestions || []).slice(0, 4).map((q) => ({
+      exam: q.exam,
+      subject: q.subject,
+      topic: q.topic,
+      question: q.question,
+      explanation: q.explanation,
+    }));
     const recentSessions = (progress.sessions || []).slice(0, 5).map((s) => ({
       exam: s.exam,
       subject: s.subjectLabel || s.subject,
@@ -31,6 +38,7 @@ export default function StudyAssistantDrawer({ open, onClose, progress }) {
       accuracy,
       streak: progress.streak || 0,
       missedTopics,
+      missedDetails,
       recentSessions,
     };
   };

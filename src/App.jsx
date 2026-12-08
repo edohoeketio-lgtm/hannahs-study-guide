@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BookOpen,
   Bot,
+  CalendarDays,
   CheckCircle2,
   Clock,
   Flame,
@@ -16,6 +17,7 @@ import {
 import MathText from './components/MathText.jsx';
 import TutorDrawer from './components/TutorDrawer.jsx';
 import StudyAssistantDrawer from './components/StudyAssistantDrawer.jsx';
+import StudyCalendarView from './components/StudyCalendarView.jsx';
 import ParentSnapshotModal from './components/ParentSnapshotModal.jsx';
 import { loadProgress, recordQuestionAttempt, recordSessionResult, resetProgress } from './utils/storage.js';
 
@@ -46,6 +48,7 @@ export default function App() {
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [studyMode, setStudyMode] = useState('practice'); // 'practice' | 'exam'
   const [paperType, setPaperType] = useState('mcq'); // 'mcq' | 'theory'
+  const [questionCountMode, setQuestionCountMode] = useState('20'); // '10' | '20' | 'full'
 
   const [subjectsCatalog, setSubjectsCatalog] = useState([]);
   const [health, setHealth] = useState(null);
@@ -105,14 +108,23 @@ export default function App() {
     setCurrentIndex(0);
     setVerdict(null);
 
+    const resolvedLimit =
+      qType === 'theory'
+        ? 4
+        : questionCountMode === 'full'
+          ? examToUse === 'jamb' && subjectObj.slug === 'english'
+            ? 60
+            : 40
+          : Number(questionCountMode) || 20;
+
     try {
       const res = await fetch(
-        `/api/questions?exam=${encodeURIComponent(examToUse)}&subject=${encodeURIComponent(subjectObj.slug)}&type=${encodeURIComponent(qType)}&limit=8`
+        `/api/questions?exam=${encodeURIComponent(examToUse)}&subject=${encodeURIComponent(subjectObj.slug)}&type=${encodeURIComponent(qType)}&limit=${resolvedLimit}`
       );
       const data = await res.json();
       const qs = data.questions || [];
       setQuestions(qs);
-      setSecondsLeft(studyMode === 'exam' ? Math.max(120, qs.length * 45) : 0);
+      setSecondsLeft(studyMode === 'exam' ? Math.max(120, qs.length * 40) : 0);
       setScreen('study');
     } finally {
       setLoadingQuestions(false);
@@ -394,7 +406,32 @@ export default function App() {
               <ArrowRight size={18} color="#d97724" />
             </button>
           )}
+
+          <button
+            type="button"
+            className="recommended-card"
+            style={{ marginTop: 14, width: '100%', textAlign: 'left' }}
+            onClick={() => setScreen('calendar')}
+          >
+            <div className="recommended-body">
+              <div className="recommended-eyebrow">Weekly Planner</div>
+              <div className="recommended-title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <CalendarDays size={16} color="#1b6b4a" /> My Study Calendar
+              </div>
+            </div>
+            <ArrowRight size={18} color="#1b6b4a" />
+          </button>
         </main>
+      )}
+
+      {screen === 'calendar' && (
+        <StudyCalendarView
+          subjectsCatalog={subjectsCatalog}
+          onStartScheduled={(ex, slug) => {
+            const subj = subjectsCatalog.find((s) => s.slug === slug) || { slug, name: slug };
+            startSubjectSession(subj, 'mcq', ex);
+          }}
+        />
       )}
 
       {screen === 'subjects' && (
@@ -436,6 +473,32 @@ export default function App() {
                 onClick={() => setPaperType('theory')}
               >
                 Paper II: Essay / Theory
+              </button>
+            </div>
+          )}
+
+          {(selectedExam === 'jamb' || paperType === 'mcq') && (
+            <div className="mode-toggle" style={{ gridTemplateColumns: '1fr 1fr 1.25fr' }}>
+              <button
+                type="button"
+                className={`mode-btn ${questionCountMode === '10' ? 'active' : ''}`}
+                onClick={() => setQuestionCountMode('10')}
+              >
+                10 Qs · Quick
+              </button>
+              <button
+                type="button"
+                className={`mode-btn ${questionCountMode === '20' ? 'active' : ''}`}
+                onClick={() => setQuestionCountMode('20')}
+              >
+                20 Qs · Standard
+              </button>
+              <button
+                type="button"
+                className={`mode-btn ${questionCountMode === 'full' ? 'active' : ''}`}
+                onClick={() => setQuestionCountMode('full')}
+              >
+                {selectedExam === 'jamb' ? 'Full Paper (40–60)' : 'Full Paper (40)'}
               </button>
             </div>
           )}

@@ -194,62 +194,82 @@ Hannah's Answer: "${trimmed}"`,
 }
 
 /**
+ * Standard Nigerian JAMB/WAEC/NECO Textbook Reference Map for Hannah's 9 subjects.
+ */
+const NIGERIAN_TEXTBOOKS = {
+  english: 'Countdown to WASSCE/UTME Use of English (O. Ogunsanwo et al.) & Exam Focus English Language',
+  mathematics: 'New General Mathematics for Senior Secondary Schools (M.F. Macrae et al.) & Hidden Facts in Mathematics',
+  economics: 'Essential Economics for Senior Secondary Schools (C.E. Ande) & Comprehensive Economics',
+  'financial-accounting': 'Essential Financial Accounting for Senior Secondary Schools (O.A. Longe & R.A. Kazeem)',
+  'civic-education': 'Civic Education for Senior Secondary Schools (B.O. Ukegbu et al.)',
+  government: 'Essential Government for Senior Secondary Schools (C.C. Dibie) & Round-Up Government',
+  'home-management': 'Home Management for Senior Secondary Schools (E.U. Anyakoha)',
+  crs: 'Comprehensive Certificate Christian Religious Knowledge (A.A. Adeyinka et al.) & Exam Focus CRK',
+  'digital-technology': 'Data Processing for Senior Secondary Schools (Hi-Tech / Evans) & New Computer Studies',
+};
+
+/**
  * Intelligent Anti-Cheat Study Assistant:
- * Summarizes topics, diagnoses where Hannah went wrong across sessions/missed questions,
- * and gives concrete advice on what she can do better—without aiding cheating.
+ * Teaches Hannah directly (mini-lessons, worked examples, textbook citations),
+ * diagnoses where she went wrong, and shows what to do better—without aiding cheating.
  */
 export async function coachStudyAssistant({ progressSummary, userMessage, mode = 'summary' }) {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
 
   const missedList = (progressSummary?.missedTopics || []).slice(0, 8);
+  const missedDetails = (progressSummary?.missedDetails || []).slice(0, 4);
   const recentSessions = (progressSummary?.recentSessions || []).slice(0, 5);
   const accuracy = progressSummary?.accuracy ?? 0;
   const streak = progressSummary?.streak ?? 0;
   const totalAnswered = progressSummary?.totalAnswered ?? 0;
 
   if (!apiKey) {
-    const topicTip =
-      missedList.length > 0
-        ? `You had a few slips in: ${missedList.join(', ')}. Try doing a 2-minute Quick Fix on those topics before moving on.`
-        : 'You currently have zero pending missed questions—awesome consistency!';
+    const firstMissed = missedDetails[0];
+    const lessonBlock = firstMissed
+      ? `\n\nLet's study your missed topic (${firstMissed.subject} — ${firstMissed.topic}):\n• Question you missed: ${firstMissed.question}\n• Key concept: ${firstMissed.explanation || 'Review the core rule and work through one example step by step.'}\n• Textbook to check: ${NIGERIAN_TEXTBOOKS[firstMissed.subject] || 'Your SSCE subject textbook'}`
+      : '\n\nYou have zero pending missed questions right now—pick any subject and test yourself on a 20-question or Full Exam set!';
 
     return {
       mode: 'built-in',
-      reply: `Here is your Study Snapshot, Hannah:\n\n• Progress: ${totalAnswered} questions practiced (${accuracy}% overall accuracy, ${streak}-day streak).\n• Where to focus: ${topicTip}\n• Next step: Pick one weak topic, read the hint before guessing, and explain the rule in your own words.`,
+      reply: `Study Check-In, Hannah (${totalAnswered} questions · ${accuracy}% accuracy · ${streak}-day streak):${lessonBlock}`,
     };
   }
 
-  const systemPrompt = `You are "Hannah's AI Study Assistant" — an intelligent, warm, honest academic mentor for a 16-year-old Nigerian student preparing for JAMB, WAEC, and NECO.
+  const systemPrompt = `You are "Hannah's AI Study Assistant" — a brilliant, warm, patient personal tutor for a 16-year-old Nigerian student preparing for JAMB, WAEC, and NECO across these 9 subjects:
+English, Mathematics, Economics, Financial Accounting, Civic Education, Government, Home Management, CRS, and Digital Technology.
 
-STRICT ANTI-CHEAT POLICY:
-1. NEVER give direct answers to active test/assignment questions, homework prompts, or "just tell me A/B/C/D" requests.
-2. If Hannah asks you to solve an exam/quiz question for her without her own attempt, warmly decline to give the answer, ask what she has tried so far, and guide her with the underlying concept or a similar worked example instead.
-3. Focus on:
-   - **Clear Summaries:** Bite-sized topic recaps aligned with JAMB/WAEC/NECO syllabi.
-   - **Where She Went Wrong:** Spot patterns in her missed topics/sessions and explain *why* those mistakes happen.
-   - **What She Can Do Better:** Give 2–3 specific, encouraging, actionable habits she can apply right now.
-4. Format for a phone screen: short paragraphs, crisp bullet points, encouraging tone (no pressure, no slacking).`;
+CORE TEACHING RULES (NEVER DEFLECT):
+1. NEVER refer her elsewhere (never say "go check another site", "ask your teacher", or "look it up"). Teach her RIGHT HERE in this chat!
+2. When she has missed questions or weak topics, immediately give a **focused mini-lesson**:
+   - **What happened:** Explain *why* the mistake happens in plain language.
+   - **Teach the concept:** Give the exact rule/formula/definition + a short worked example.
+   - **Textbook Reference:** Cite the relevant Nigerian textbook & chapter/topic from this list:
+     ${JSON.stringify(NIGERIAN_TEXTBOOKS)}
+3. STRICT ANTI-CHEAT POLICY:
+   - NEVER give direct answers (A/B/C/D) to active, unattempted quiz/homework questions. If she asks you to solve an unattempted question, teach the method with a *different* example and ask her to try hers first.
+4. Keep formatting clean and scannable on a phone screen (short paragraphs, clear headings, crisp bullets).`;
 
   const contextBlock = `Hannah's Live Study Data:
 - Total Questions Practiced: ${totalAnswered}
 - Overall Accuracy: ${accuracy}%
 - Study Streak: ${streak} day(s)
 - Recent Sessions: ${JSON.stringify(recentSessions)}
-- Missed Topics / Questions to Fix: ${JSON.stringify(missedList)}`;
+- Missed Topics: ${JSON.stringify(missedList)}
+- Specific Questions She Missed Recently (use these to teach her directly!): ${JSON.stringify(missedDetails)}`;
 
   const prompt =
     mode === 'summary' && !userMessage
       ? `${contextBlock}
 
-Please give Hannah a concise, motivating Study Assistant check-in with 3 short sections:
-1. **Your Summary** (what she's doing well)
-2. **Where You Went Wrong** (patterns from her missed topics/sessions, or praise if none yet)
-3. **What To Do Better Next** (2–3 specific, practical tips)`
+Give Hannah a helpful, direct study session right now:
+1. **Quick Progress Check** (1–2 sentences on her accuracy & streak)
+2. **Mini-Lesson on Where You Went Wrong** (pick her most important missed question/topic above—or a high-yield JAMB/WAEC topic if none yet—and actually TEACH the rule + a worked example!)
+3. **Textbook Reference & Next Step** (cite the exact Nigerian textbook & topic to read, plus 1 concrete habit to do better)`
       : `${contextBlock}
 
 Hannah says: "${userMessage}"
 
-Respond helpfully as her anti-cheat Study Assistant.`;
+Teach her directly with clear explanations, worked examples, and Nigerian textbook references (while enforcing the anti-cheat rule).`;
 
   try {
     const res = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -261,7 +281,7 @@ Respond helpfully as her anti-cheat Study Assistant.`;
       body: JSON.stringify({
         model: 'gpt-4o-mini',
         temperature: 0.45,
-        max_tokens: 480,
+        max_tokens: 600,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: prompt },
