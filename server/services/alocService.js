@@ -72,17 +72,17 @@ export async function fetchAlocQuestions({ exam, subject, limit = 20 }) {
 
   const collected = [];
   let cursor = null;
-  const maxPages = limit > 20 ? 3 : 1;
+  const maxPages = Math.min(6, Math.ceil(limit / 10));
 
   try {
     for (let page = 0; page < maxPages && collected.length < limit; page++) {
-      const pageLimit = Math.min(20, limit - collected.length);
+      const pageLimit = Math.min(10, limit - collected.length);
       const url = isStationKey
         ? `https://dev.aloc.com.ng/api/v1/questions?subject=${encodeURIComponent(alocSubject)}&examType=${encodeURIComponent(exam)}&limit=${pageLimit}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`
         : `https://questions.aloc.com.ng/api/v2/m?subject=${encodeURIComponent(alocSubject)}&type=${encodeURIComponent(legacyExam)}`;
 
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
+      const timeout = setTimeout(() => controller.abort(), 4000);
       const res = await fetch(url, { headers, signal: controller.signal });
       clearTimeout(timeout);
 
