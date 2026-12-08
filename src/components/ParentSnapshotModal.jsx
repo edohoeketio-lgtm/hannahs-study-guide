@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Lock, ShieldCheck, X } from 'lucide-react';
+import { Lock, RotateCcw, ShieldCheck, X } from 'lucide-react';
 
-export default function ParentSnapshotModal({ open, onClose, progress, health }) {
+export default function ParentSnapshotModal({ open, onClose, progress, health, onResetProgress }) {
   const [pin, setPin] = useState('');
   const [unlocked, setUnlocked] = useState(false);
   const [error, setError] = useState('');
+  const [confirmReset, setConfirmReset] = useState(false);
 
   if (!open) return null;
 
@@ -152,6 +153,42 @@ export default function ParentSnapshotModal({ open, onClose, progress, health })
                 <strong>System Status:</strong> AI Tutor ({health?.openaiConfigured ? 'OpenAI Live' : 'Built-in Fallback'})
                 {' · '}Past Questions ({health?.alocConfigured ? 'ALOC Live + Curated Bank' : 'Curated Bank Active'})
               </div>
+
+              {onResetProgress && (
+                <div style={{ paddingTop: 4 }}>
+                  {!confirmReset ? (
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      style={{ width: '100%' }}
+                      onClick={() => setConfirmReset(true)}
+                    >
+                      <RotateCcw size={15} /> Reset Test Progress (Start Fresh)
+                    </button>
+                  ) : (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        type="button"
+                        className="primary-btn"
+                        style={{ background: '#b83b3b' }}
+                        onClick={() => {
+                          onResetProgress();
+                          setConfirmReset(false);
+                        }}
+                      >
+                        Confirm Clear All
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary-btn"
+                        onClick={() => setConfirmReset(false)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

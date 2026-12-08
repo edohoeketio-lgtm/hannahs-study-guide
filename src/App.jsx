@@ -17,7 +17,7 @@ import MathText from './components/MathText.jsx';
 import TutorDrawer from './components/TutorDrawer.jsx';
 import StudyAssistantDrawer from './components/StudyAssistantDrawer.jsx';
 import ParentSnapshotModal from './components/ParentSnapshotModal.jsx';
-import { loadProgress, recordQuestionAttempt, recordSessionResult } from './utils/storage.js';
+import { loadProgress, recordQuestionAttempt, recordSessionResult, resetProgress } from './utils/storage.js';
 
 const EXAMS = [
   {
@@ -799,6 +799,7 @@ export default function App() {
         onClose={() => setParentOpen(false)}
         progress={progress}
         health={health}
+        onResetProgress={() => setProgress(resetProgress())}
       />
     </div>
   );

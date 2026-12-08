@@ -84,3 +84,9 @@ export function recordSessionResult(sessionSummary) {
   saveProgress(next);
   return next;
 }
+
+export function resetProgress() {
+  const fresh = defaultState();
+  saveProgress(fresh);
+  return fresh;
+}
