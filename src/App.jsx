@@ -24,7 +24,7 @@ import StudyCalendarView from './components/StudyCalendarView.jsx';
 import ParentSnapshotModal from './components/ParentSnapshotModal.jsx';
 import CalculatorModal from './components/CalculatorModal.jsx';
 import QuestionGridDrawer from './components/QuestionGridDrawer.jsx';
-import { loadProgress, recordQuestionAttempt, recordSessionResult, resetProgress } from './utils/storage.js';
+import { fetchCloudSync, loadProgress, recordQuestionAttempt, recordSessionResult, resetProgress } from './utils/storage.js';
 
 const EXAMS = [
   {
@@ -93,7 +93,19 @@ export default function App() {
       .then((r) => r.json())
       .then((d) => setHealth(d))
       .catch(() => {});
+
+    fetchCloudSync().then((synced) => {
+      if (synced?.progress) setProgress(synced.progress);
+    });
   }, []);
+
+  // Refresh latest cloud progress whenever Parent Snapshot opens
+  useEffect(() => {
+    if (!parentOpen) return;
+    fetchCloudSync().then((synced) => {
+      if (synced?.progress) setProgress(synced.progress);
+    });
+  }, [parentOpen]);
 
   // Optional calm countdown in Exam Simulation Mode
   useEffect(() => {

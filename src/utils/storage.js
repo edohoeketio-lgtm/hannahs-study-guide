@@ -28,11 +28,18 @@ export function loadProgress() {
   }
 }
 
-export function saveProgress(state) {
+export function saveProgress(state, { sync = true } = {}) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
     // ignore quota errors
+  }
+  if (sync && typeof fetch === 'function') {
+    fetch('/api/sync/progress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ progress: state }),
+    }).catch(() => {});
   }
 }
 
@@ -87,8 +94,34 @@ export function recordSessionResult(sessionSummary) {
 
 export function resetProgress() {
   const fresh = defaultState();
-  saveProgress(fresh);
+  saveProgress(fresh, { sync: false });
+  if (typeof fetch === 'function') {
+    fetch('/api/sync/reset', { method: 'POST' }).catch(() => {});
+  }
   return fresh;
+}
+
+export async function fetchCloudSync() {
+  try {
+    const res = await fetch('/api/sync');
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data?.cloudEnabled || !data?.state) return null;
+
+    let syncedProgress = null;
+    if (data.state.progress) {
+      const today = todayISO();
+      const rawP = { ...defaultState(), ...data.state.progress };
+      syncedProgress = rawP.lastActiveDate !== today ? { ...rawP, todayCount: 0 } : rawP;
+      saveProgress(syncedProgress, { sync: false });
+    }
+    if (data.state.calendar) {
+      saveCalendar(data.state.calendar, { sync: false });
+    }
+    return { progress: syncedProgress, calendar: data.state.calendar || null };
+  } catch {
+    return null;
+  }
 }
 
 const CALENDAR_KEY = 'hannahs_study_calendar_v1';
@@ -113,11 +146,18 @@ export function loadCalendar() {
   }
 }
 
-export function saveCalendar(week) {
+export function saveCalendar(week, { sync = true } = {}) {
   try {
     localStorage.setItem(CALENDAR_KEY, JSON.stringify(week));
   } catch {
     // ignore
+  }
+  if (sync && typeof fetch === 'function') {
+    fetch('/api/sync/calendar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ calendar: week }),
+    }).catch(() => {});
   }
 }
 

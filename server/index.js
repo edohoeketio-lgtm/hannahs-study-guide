@@ -11,6 +11,7 @@ import { EXPANDED_3_QUESTIONS } from './data/questionsExpanded3.js';
 import { evaluateSession } from './services/gradingService.js';
 import { fetchAlocQuestions } from './services/alocService.js';
 import { explainQuestionWithTutor, gradeTheoryAnswer, coachStudyAssistant } from './services/tutorService.js';
+import { loadCloudState, saveCloudState } from './services/cloudSyncService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -55,8 +56,43 @@ app.get('/api/health', (_req, res) => {
     ok: true,
     openaiConfigured: Boolean(process.env.OPENAI_API_KEY?.trim()),
     alocConfigured: Boolean(process.env.ALOC_API_KEY?.trim()),
+    cloudSyncEnabled: Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim()),
     curatedCount: ALL_QUESTIONS.length,
   });
+});
+
+app.get('/api/sync', async (_req, res) => {
+  const result = await loadCloudState();
+  res.json({ ok: true, ...result });
+});
+
+app.post('/api/sync/progress', async (req, res) => {
+  const { progress } = req.body || {};
+  if (!progress) return res.status(400).json({ error: 'Missing progress' });
+  const result = await saveCloudState({ progress });
+  res.json({ ok: true, ...result });
+});
+
+app.post('/api/sync/calendar', async (req, res) => {
+  const { calendar } = req.body || {};
+  if (!calendar) return res.status(400).json({ error: 'Missing calendar' });
+  const result = await saveCloudState({ calendar });
+  res.json({ ok: true, ...result });
+});
+
+app.post('/api/sync/reset', async (_req, res) => {
+  const fresh = {
+    dailyGoal: 10,
+    streak: 0,
+    lastActiveDate: null,
+    todayCount: 0,
+    totalAnswered: 0,
+    totalCorrect: 0,
+    missedQuestions: [],
+    sessions: [],
+  };
+  const result = await saveCloudState({ progress: fresh });
+  res.json({ ok: true, progress: fresh, ...result });
 });
 
 app.get('/api/subjects', (_req, res) => {

@@ -151,7 +151,8 @@ export default function ParentSnapshotModal({ open, onClose, progress, health, o
 
               <div className="system-status-box">
                 <strong>System Status:</strong> AI Tutor ({health?.openaiConfigured ? 'OpenAI Live' : 'Built-in Fallback'})
-                {' · '}Past Questions ({health?.alocConfigured ? 'ALOC Live + Curated Bank' : 'Curated Bank Active'})
+                {' · '}Past Questions ({health?.alocConfigured ? 'ALOC Live' : 'Curated Bank'})
+                {' · '}Cloud Sync ({health?.cloudSyncEnabled ? 'Live Across Devices' : 'Local Only'})
               </div>
 
               {onResetProgress && (
